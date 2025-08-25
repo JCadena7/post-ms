@@ -58,4 +58,10 @@ export class CreatePostDto {
   @IsOptional()
   @Type(() => Number)
   tiempo_lectura?: number;
+
+  // Categorías opcionales a asociar al crear el post
+  @IsArray()
+  @IsOptional()
+  @IsInt({ each: true })
+  categoria_ids?: number[];
 }

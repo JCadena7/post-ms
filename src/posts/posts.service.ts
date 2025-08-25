@@ -11,7 +11,11 @@ export class PostsService {
   ) {}
 
   create(createPostDto: CreatePostDto) {
-    return this.repo.create({ ...createPostDto });
+    const { categoria_ids, ...data } = createPostDto as any;
+    if (Array.isArray(categoria_ids) && categoria_ids.length) {
+      return this.repo.createWithCategorias(data, categoria_ids);
+    }
+    return this.repo.create(data);
   }
 
   findAll() {

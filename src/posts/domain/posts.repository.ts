@@ -23,6 +23,7 @@ export interface CreateRevisionPostInput {
 
 export interface PostsRepository {
   create(data: CreatePostInput): Promise<Post>;
+  createWithCategorias(data: CreatePostInput, categoria_ids: number[]): Promise<Post>;
   findAll(): Promise<Post[]>;
   findById(id: number): Promise<Post | null>;
   update(id: number, changes: UpdatePostInput): Promise<Post | null>;

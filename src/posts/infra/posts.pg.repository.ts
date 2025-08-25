@@ -18,6 +18,30 @@ export class PostsPgRepository implements PostsRepository {
     return row;
   }
 
+  async createWithCategorias(data: CreatePostInput, categoria_ids: number[]): Promise<Post> {
+    return this.db.$transaction<Post>(async (tx) => {
+      // Crear el post y obtener el registro completo
+      const insertPostQ = tx.sql`
+        INSERT INTO posts (titulo, slug, extracto, contenido, imagen_destacada, usuario_id, estado_id, fecha_publicacion, palabras_clave, tiempo_lectura)
+        VALUES (${data.titulo}, ${data.slug}, ${data.extracto ?? null}, ${data.contenido ?? null}, ${data.imagen_destacada ?? null}, ${data.usuario_id}, ${data.estado_id}, ${data.fecha_publicacion ?? null}, ${data.palabras_clave ?? null}, ${data.tiempo_lectura ?? null})
+        RETURNING id, titulo, slug, extracto, contenido, imagen_destacada, usuario_id, estado_id, fecha_publicacion, palabras_clave, tiempo_lectura, created_at, updated_at
+      `;
+      const [post] = await tx.query<Post>(insertPostQ);
+
+      if (categoria_ids?.length) {
+        const queries = categoria_ids.map((cid) =>
+          tx.sql`INSERT INTO posts_categorias (post_id, categoria_id) VALUES (${post.id}, ${cid}) ON CONFLICT DO NOTHING`,
+        );
+        // Ejecutar en lote dentro de la misma transacción
+        for (const q of queries) {
+          await tx.query(q);
+        }
+      }
+
+      return post;
+    });
+  }
+
   async findAll(): Promise<Post[]> {
     const q = this.db.sql`SELECT id, titulo, slug, extracto, contenido, imagen_destacada, usuario_id, estado_id, fecha_publicacion, palabras_clave, tiempo_lectura, created_at, updated_at FROM posts ORDER BY created_at DESC`;
     return this.db.query<Post>(q);
