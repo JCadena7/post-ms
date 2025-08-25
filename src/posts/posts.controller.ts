@@ -1,4 +1,4 @@
-import { Controller } from '@nestjs/common';
+import { Controller, ParseIntPipe } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
@@ -19,7 +19,7 @@ export class PostsController {
   }
 
   @MessagePattern('findOnePost')
-  findOne(@Payload() id: number) {
+  findOne(@Payload('id', ParseIntPipe) id: number) {
     return this.postsService.findOne(id);
   }
 
@@ -29,7 +29,8 @@ export class PostsController {
   }
 
   @MessagePattern('removePost')
-  remove(@Payload() id: number) {
+  remove(@Payload('id', ParseIntPipe) id: number) {
+    console.log("id de posts", id);
     return this.postsService.remove(id);
   }
 }

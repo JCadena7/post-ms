@@ -1,26 +1,32 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
+import { POSTS_REPOSITORY } from './domain/tokens';
+import type { PostsRepository } from './domain/posts.repository';
 
 @Injectable()
 export class PostsService {
+  constructor(
+    @Inject(POSTS_REPOSITORY) private readonly repo: PostsRepository,
+  ) {}
+
   create(createPostDto: CreatePostDto) {
-    return 'This action adds a new post';
+    return this.repo.create({ ...createPostDto });
   }
 
   findAll() {
-    return `This action returns all posts`;
+    return this.repo.findAll();
   }
 
   findOne(id: number) {
-    return `This action returns a #${id} post`;
+    return this.repo.findById(id);
   }
 
   update(id: number, updatePostDto: UpdatePostDto) {
-    return `This action updates a #${id} post`;
+    return this.repo.update(id, { ...updatePostDto });
   }
 
   remove(id: number) {
-    return `This action removes a #${id} post`;
+    return this.repo.remove(id);
   }
 }

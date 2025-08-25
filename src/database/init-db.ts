@@ -123,7 +123,7 @@ export async function initDatabase() {
         estado_anterior INTEGER REFERENCES estados_publicacion(id),
         usuario_id INTEGER REFERENCES usuarios(id),
         comentario TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
