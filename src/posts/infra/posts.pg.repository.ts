@@ -29,11 +29,18 @@ export class PostsPgRepository implements PostsRepository {
       const [post] = await tx.query<Post>(insertPostQ);
 
       if (categoria_ids?.length) {
-        const queries = categoria_ids.map((cid) =>
-          tx.sql`INSERT INTO posts_categorias (post_id, categoria_id) VALUES (${post.id}, ${cid}) ON CONFLICT DO NOTHING`,
-        );
-        // Ejecutar en lote dentro de la misma transacción
-        for (const q of queries) {
+        const uniques = Array.from(new Set(categoria_ids));
+        // Validar existencia en categorias
+        const selectQ = { text: 'SELECT id FROM categorias WHERE id = ANY($1::int[])', values: [uniques] };
+        const rows = await tx.query<{ id: number }>(selectQ);
+        const found = new Set(rows.map((r) => r.id));
+        const missing = uniques.filter((id) => !found.has(id));
+        if (missing.length) {
+          throw new Error(`Las categorías no existen: [${missing.join(', ')}]`);
+        }
+
+        for (const cid of uniques) {
+          const q = tx.sql`INSERT INTO posts_categorias (post_id, categoria_id) VALUES (${post.id}, ${cid}) ON CONFLICT DO NOTHING`;
           await tx.query(q);
         }
       }
@@ -92,10 +99,24 @@ export class PostsPgRepository implements PostsRepository {
   }
 
   async addCategorias(input: AddCategoriasPostInput): Promise<void> {
-    const queries = input.categoria_ids.map((cid) =>
-      this.db.sql`INSERT INTO posts_categorias (post_id, categoria_id) VALUES (${input.post_id}, ${cid}) ON CONFLICT DO NOTHING`,
-    );
-    await this.db.$transaction(queries);
+    await this.db.$transaction<void>(async (tx) => {
+      const uniques = Array.from(new Set(input.categoria_ids));
+      if (!uniques.length) return;
+
+      // Validar existencia en categorias
+      const selectQ = { text: 'SELECT id FROM categorias WHERE id = ANY($1::int[])', values: [uniques] };
+      const rows = await tx.query<{ id: number }>(selectQ);
+      const found = new Set(rows.map((r) => r.id));
+      const missing = uniques.filter((id) => !found.has(id));
+      if (missing.length) {
+        throw new Error(`Las categorías no existen: [${missing.join(', ')}]`);
+      }
+
+      for (const cid of uniques) {
+        const q = tx.sql`INSERT INTO posts_categorias (post_id, categoria_id) VALUES (${input.post_id}, ${cid}) ON CONFLICT DO NOTHING`;
+        await tx.query(q);
+      }
+    });
   }
 
   async createRevision(input: CreateRevisionPostInput): Promise<void> {
