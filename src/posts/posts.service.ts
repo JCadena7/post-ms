@@ -26,7 +26,26 @@ export class PostsService {
     return this.repo.update(id, { ...updatePostDto });
   }
 
-  remove(id: number) {
-    return this.repo.remove(id);
+  async remove(id: number) {
+    const exists = await this.repo.findById(id);
+    console.log("exists", exists);
+    
+    if (!exists) {
+      // console.log(`El post con id ${id} no existe`);
+      return { 
+        message: `El post con id ${id} no existe`, 
+        deleted: false,
+        id: id 
+      };
+    }
+    
+    await this.repo.remove(id);
+    
+    // ✅ Retornar confirmación de eliminación exitosa
+    return { 
+      message: `Post con id ${id} eliminado exitosamente`, 
+      deleted: true,
+      id: id 
+    };
   }
 }

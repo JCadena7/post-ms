@@ -29,8 +29,8 @@ export class PostsController {
   }
 
   @MessagePattern('removePost')
-  remove(@Payload('id', ParseIntPipe) id: number) {
-    console.log("id de posts", id);
-    return this.postsService.remove(id);
+  async remove(@Payload('id', ParseIntPipe) id: number) {
+    const result = await this.postsService.remove(id);
+    return { id, message: result.message };
   }
 }
