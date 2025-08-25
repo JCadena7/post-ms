@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CreatePostDto } from './dto/create-post.dto';
+import { FindPostsDto } from './dto/find-posts.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { POSTS_REPOSITORY } from './domain/tokens';
 import type { PostsRepository } from './domain/posts.repository';
@@ -20,6 +21,18 @@ export class PostsService {
 
   findAll() {
     return this.repo.findAll();
+  }
+
+  findMany(dto?: FindPostsDto) {
+    const input = {
+      paginate: dto?.paginate,
+      page: dto?.page,
+      limit: dto?.limit,
+      usuario_id: dto?.usuario_id,
+      estado_id: dto?.estado_id,
+      categoria_ids: dto?.categoria_ids,
+    };
+    return this.repo.findMany(input as any);
   }
 
   findOne(id: number) {

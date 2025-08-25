@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PG_DB } from '../../database/tokens';
 import type { DB } from '../../database/pg';
-import { PostsRepository, CreatePostInput, UpdatePostInput, AddCategoriasPostInput, CreateRevisionPostInput } from '../domain/posts.repository';
+import { PostsRepository, CreatePostInput, UpdatePostInput, AddCategoriasPostInput, CreateRevisionPostInput, FindPostsInput, FindPostsResult } from '../domain/posts.repository';
 import { Post } from '../domain/post';
 
 @Injectable()
@@ -52,6 +52,50 @@ export class PostsPgRepository implements PostsRepository {
   async findAll(): Promise<Post[]> {
     const q = this.db.sql`SELECT id, titulo, slug, extracto, contenido, imagen_destacada, usuario_id, estado_id, fecha_publicacion, palabras_clave, tiempo_lectura, created_at, updated_at FROM posts ORDER BY created_at DESC`;
     return this.db.query<Post>(q);
+  }
+
+  async findMany(input: FindPostsInput): Promise<FindPostsResult> {
+    const paginate = input.paginate ?? true;
+    const page = input.page && input.page > 0 ? input.page : 1;
+    const limit = input.limit && input.limit > 0 ? Math.min(input.limit, 100) : 10;
+
+    const where: string[] = [];
+    const values: any[] = [];
+
+    const addWhere = (clause: string, ...vals: any[]) => {
+      where.push(clause.replaceAll('$IDX', `$${values.length + 1}`));
+      values.push(...vals);
+    };
+
+    if (input.usuario_id) addWhere('p.usuario_id = $IDX', input.usuario_id);
+    if (input.estado_id) addWhere('p.estado_id = $IDX', input.estado_id);
+    if (input.categoria_ids && input.categoria_ids.length) {
+      // posts que tengan al menos una de las categorías
+      addWhere('EXISTS (SELECT 1 FROM posts_categorias pc WHERE pc.post_id = p.id AND pc.categoria_id = ANY($IDX::int[]))', input.categoria_ids);
+    }
+
+    const whereSQL = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
+    // total
+    const countQ = {
+      text: `SELECT COUNT(*)::int as count FROM posts p ${whereSQL}`,
+      values,
+    };
+    const [countRow] = await this.db.query<{ count: number }>(countQ);
+    const total = countRow?.count ?? 0;
+
+    // items
+    const selectBase = `SELECT p.id, p.titulo, p.slug, p.extracto, p.contenido, p.imagen_destacada, p.usuario_id, p.estado_id, p.fecha_publicacion, p.palabras_clave, p.tiempo_lectura, p.created_at, p.updated_at FROM posts p ${whereSQL} ORDER BY p.created_at DESC`;
+    let selectQ: { text: string; values: any[] };
+    if (paginate) {
+      const offset = (page - 1) * limit;
+      selectQ = { text: `${selectBase} LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, values: [...values, limit, offset] };
+    } else {
+      selectQ = { text: selectBase, values };
+    }
+    const items = await this.db.query<Post>(selectQ);
+
+    return { items, total, page: paginate ? page : 1, limit: paginate ? limit : items.length };
   }
 
   async findById(id: number): Promise<Post | null> {
