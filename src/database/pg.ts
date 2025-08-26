@@ -50,6 +50,15 @@ export async function query<T = any>(q: QueryInput, params?: any[], client?: Poo
 }
 
 // ---------- $transaction helper (array or callback) ----------
+// Overloads to provide precise return types
+export async function $transaction<T = any>(
+  fn: (tx: Tx) => Promise<T>,
+  options?: { isolationLevel?: IsolationLevel },
+): Promise<T>;
+export async function $transaction(
+  fnOrQueries: SQLQuery[],
+  options?: { isolationLevel?: IsolationLevel },
+): Promise<any[]>;
 export async function $transaction<T = any>(
   fnOrQueries: ((tx: Tx) => Promise<T>) | SQLQuery[],
   options?: { isolationLevel?: IsolationLevel },

@@ -1,0 +1,1 @@
+export const ESTADOS_REPOSITORY = Symbol('ESTADOS_REPOSITORY');
