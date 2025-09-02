@@ -26,6 +26,7 @@ async function bootstrap() {
       transform: true,
     }),
   );
+  
 
   await app.listen();
   logger.log(`🚀 post and estados microdervices running on port ${envs.port}`);
