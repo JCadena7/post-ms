@@ -42,4 +42,20 @@ export class EstadosService {
       id,
     } as const;
   }
+
+  /**
+   * Obtener estadísticas de posts por estado
+   * Usa agregaciones sobre la tabla posts
+   */
+  async getEstadisticas() {
+    return this.repo.getEstadisticasPorEstado();
+  }
+
+  /**
+   * Obtener posts por estado usando la vista posts_completos
+   * @param estadoNombre - Nombre del estado (borrador, en_revision, publicado, etc.)
+   */
+  async getPostsPorEstado(estadoNombre: string) {
+    return this.repo.getPostsPorEstado(estadoNombre);
+  }
 }

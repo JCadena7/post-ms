@@ -9,4 +9,15 @@ export interface EstadosRepository {
   findById(id: number): Promise<EstadoPublicacion | null>;
   update(id: number, changes: UpdateEstadoInput): Promise<EstadoPublicacion | null>;
   remove(id: number): Promise<void>;
+  
+  // Métodos que usan vistas y agregaciones
+  getEstadisticasPorEstado(): Promise<Array<{
+    estado_id: number;
+    estado: string;
+    total_posts: number;
+    total_views: number;
+    total_likes: number;
+    total_comments: number;
+  }>>;
+  getPostsPorEstado(estadoNombre: string): Promise<Array<any>>;
 }

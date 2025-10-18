@@ -11,12 +11,28 @@ export class PostsService {
     @Inject(POSTS_REPOSITORY) private readonly repo: PostsRepository,
   ) {}
 
-  create(createPostDto: CreatePostDto) {
-    const { categoria_ids, ...data } = createPostDto as any;
+  async create(createPostDto: CreatePostDto) {
+    const { categoria_ids, keyword_ids, new_keywords, ...data } = createPostDto as any;
+    
+    // Crear el post (con o sin categorías)
+    let post;
     if (Array.isArray(categoria_ids) && categoria_ids.length) {
-      return this.repo.createWithCategorias(data, categoria_ids);
+      post = await this.repo.createWithCategorias(data, categoria_ids);
+    } else {
+      post = await this.repo.create(data);
     }
-    return this.repo.create(data);
+
+    // Agregar keywords existentes si se proporcionaron
+    if (Array.isArray(keyword_ids) && keyword_ids.length) {
+      await this.repo.addKeywords(post.id, keyword_ids);
+    }
+
+    // Crear y agregar nuevas keywords si se proporcionaron
+    if (Array.isArray(new_keywords) && new_keywords.length) {
+      await this.repo.createAndAddKeywords(post.id, new_keywords);
+    }
+
+    return post;
   }
 
   findAll() {
@@ -48,7 +64,6 @@ export class PostsService {
     console.log("exists", exists);
     
     if (!exists) {
-      // console.log(`El post con id ${id} no existe`);
       return { 
         message: `El post con id ${id} no existe`, 
         deleted: false,
@@ -58,11 +73,160 @@ export class PostsService {
     
     await this.repo.remove(id);
     
-    // ✅ Retornar confirmación de eliminación exitosa
     return { 
       message: `Post con id ${id} eliminado exitosamente`, 
       deleted: true,
       id: id 
     };
+  }
+
+  // ==================== MÉTODOS QUE USAN VISTAS ====================
+
+  /**
+   * Obtener posts completos con información del autor y estado
+   * Usa la vista posts_completos
+   */
+  async findPostsCompletos(limit: number = 20) {
+    return this.repo.findPostsCompletos(limit);
+  }
+
+  /**
+   * Obtener posts populares ordenados por score de popularidad
+   * Usa la vista posts_populares
+   */
+  async findPostsPopulares(limit: number = 10) {
+    return this.repo.findPostsPopulares(limit);
+  }
+
+  /**
+   * Obtener posts en tendencia (últimos 7 días)
+   * Usa la vista posts_trending
+   */
+  async findPostsTrending(limit: number = 10) {
+    return this.repo.findPostsTrending(limit);
+  }
+
+  /**
+   * Obtener posts con engagement rate calculado
+   * Usa la vista posts_recientes_engagement
+   */
+  async findPostsConEngagement(limit: number = 20) {
+    return this.repo.findPostsConEngagement(limit);
+  }
+
+  /**
+   * Obtener posts sin comentarios
+   * Usa la vista posts_sin_comentarios
+   */
+  async findPostsSinComentarios() {
+    return this.repo.findPostsSinComentarios();
+  }
+
+  /**
+   * Obtener posts más compartidos
+   * Usa la vista posts_mas_compartidos
+   */
+  async findPostsMasCompartidos(limit: number = 10) {
+    return this.repo.findPostsMasCompartidos(limit);
+  }
+
+  /**
+   * Obtener borradores antiguos sin actualizar
+   * Usa la vista posts_borradores_antiguos
+   */
+  async findBorradoresAntiguos() {
+    return this.repo.findBorradoresAntiguos();
+  }
+
+  /**
+   * Obtener estadísticas por mes
+   * Usa la vista posts_por_mes
+   */
+  async getEstadisticasPorMes(meses: number = 12) {
+    return this.repo.getEstadisticasPorMes(meses);
+  }
+
+  /**
+   * Obtener posts con mejor rendimiento por autor
+   * Usa la vista posts_mejor_rendimiento_autor
+   */
+  async findMejorRendimientoPorAutor(autorId: number, limit: number = 5) {
+    return this.repo.findMejorRendimientoPorAutor(autorId, limit);
+  }
+
+  /**
+   * Incrementar vista de un post
+   * El trigger automáticamente actualiza el contador
+   */
+  async incrementarVista(postId: number, userId?: number, ipAddress?: string) {
+    return this.repo.incrementarVista(postId, userId, ipAddress);
+  }
+
+  /**
+   * Dar like a un post
+   * Los triggers automáticamente actualizan contadores y estadísticas
+   */
+  async darLike(postId: number, userId: number) {
+    return this.repo.darLike(postId, userId);
+  }
+
+  /**
+   * Quitar like de un post
+   * Los triggers automáticamente actualizan contadores
+   */
+  async quitarLike(postId: number, userId: number) {
+    return this.repo.quitarLike(postId, userId);
+  }
+
+  /**
+   * Obtener dashboard overview
+   * Usa la vista dashboard_overview
+   */
+  async getDashboardOverview() {
+    return this.repo.getDashboardOverview();
+  }
+
+  // ==================== MÉTODOS PARA KEYWORDS ====================
+
+  /**
+   * Agregar keywords existentes a un post
+   */
+  async addKeywords(postId: number, keywordIds: number[]) {
+    return this.repo.addKeywords(postId, keywordIds);
+  }
+
+  /**
+   * Crear nuevas keywords y asociarlas a un post
+   */
+  async createAndAddKeywords(postId: number, keywords: string[]) {
+    return this.repo.createAndAddKeywords(postId, keywords);
+  }
+
+  /**
+   * Obtener keywords de un post
+   */
+  async getPostKeywords(postId: number) {
+    return this.repo.getPostKeywords(postId);
+  }
+
+  /**
+   * Eliminar keywords de un post
+   */
+  async removeKeywords(postId: number, keywordIds?: number[]) {
+    return this.repo.removeKeywords(postId, keywordIds);
+  }
+
+  /**
+   * Buscar o crear keyword por nombre
+   */
+  async findOrCreateKeyword(keyword: string) {
+    return this.repo.findOrCreateKeyword(keyword);
+  }
+
+  /**
+   * Obtener keywords más usadas
+   */
+  async getKeywordsMasUsadas(limit: number = 50) {
+    return this.repo.getKeywordsMasUsadas(limit);
   }
 }

@@ -33,6 +33,31 @@ export interface PostsRepository {
   setEstado(post_id: number, estado_id: number): Promise<void>;
   addCategorias(input: AddCategoriasPostInput): Promise<void>;
   createRevision(input: CreateRevisionPostInput): Promise<void>;
+
+  // Métodos que usan vistas de la base de datos
+  findPostsCompletos(limit: number): Promise<Array<any>>;
+  findPostsPopulares(limit: number): Promise<Array<any>>;
+  findPostsTrending(limit: number): Promise<Array<any>>;
+  findPostsConEngagement(limit: number): Promise<Array<any>>;
+  findPostsSinComentarios(): Promise<Array<any>>;
+  findPostsMasCompartidos(limit: number): Promise<Array<any>>;
+  findBorradoresAntiguos(): Promise<Array<any>>;
+  getEstadisticasPorMes(meses: number): Promise<Array<any>>;
+  findMejorRendimientoPorAutor(autorId: number, limit: number): Promise<Array<any>>;
+  
+  // Métodos que aprovechan triggers
+  incrementarVista(postId: number, userId?: number, ipAddress?: string): Promise<void>;
+  darLike(postId: number, userId: number): Promise<void>;
+  quitarLike(postId: number, userId: number): Promise<void>;
+  getDashboardOverview(): Promise<any>;
+
+  // Métodos para keywords (tabla normalizada)
+  addKeywords(postId: number, keywordIds: number[]): Promise<void>;
+  createAndAddKeywords(postId: number, keywords: string[]): Promise<void>;
+  getPostKeywords(postId: number): Promise<Array<{ id: number; keyword: string; slug: string }>>;
+  removeKeywords(postId: number, keywordIds?: number[]): Promise<void>;
+  findOrCreateKeyword(keyword: string): Promise<{ id: number; keyword: string; slug: string }>;
+  getKeywordsMasUsadas(limit: number): Promise<Array<any>>;
 }
 
 export interface FindPostsInput {

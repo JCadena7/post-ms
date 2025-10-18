@@ -27,6 +27,50 @@ export class EstadosPgRepository implements EstadosRepository {
     return this.db.query<EstadoPublicacion>(q);
   }
 
+  /**
+   * Obtener estadísticas de posts por estado
+   * Usa la vista posts_completos para obtener información agregada
+   */
+  async getEstadisticasPorEstado(): Promise<Array<{
+    estado_id: number;
+    estado: string;
+    total_posts: number;
+    total_views: number;
+    total_likes: number;
+    total_comments: number;
+  }>> {
+    const q = this.db.sql`
+      SELECT 
+        e.id as estado_id,
+        e.nombre as estado,
+        COUNT(p.id)::int as total_posts,
+        COALESCE(SUM(p.views), 0)::int as total_views,
+        COALESCE(SUM(p.likes), 0)::int as total_likes,
+        COALESCE(SUM(p.comments_count), 0)::int as total_comments
+      FROM estados_publicacion e
+      LEFT JOIN posts p ON e.id = p.estado_id
+      GROUP BY e.id, e.nombre
+      ORDER BY e.id
+    `;
+    return this.db.query(q);
+  }
+
+  /**
+   * Obtener posts por estado usando la vista posts_completos
+   */
+  async getPostsPorEstado(estadoNombre: string): Promise<Array<any>> {
+    const q = this.db.sql`
+      SELECT 
+        id, titulo, slug, extracto, views, likes, comments_count,
+        autor_id, autor_nombre, autor_username, autor_avatar,
+        estado, estado_descripcion, created_at, updated_at
+      FROM posts_completos
+      WHERE estado = ${estadoNombre}
+      ORDER BY created_at DESC
+    `;
+    return this.db.query(q);
+  }
+
   async findById(id: number): Promise<EstadoPublicacion | null> {
     const q = this.db.sql`
       SELECT id, nombre, descripcion, created_at, updated_at

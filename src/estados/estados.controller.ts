@@ -32,4 +32,22 @@ export class EstadosController {
   remove(@Payload('id', ParseIntPipe) id: number) {
     return this.estadosService.remove(id);
   }
+
+  /**
+   * Obtener estadísticas de posts por estado
+   * Retorna: { estado_id, estado, total_posts, total_views, total_likes, total_comments }
+   */
+  @MessagePattern('getEstadisticasEstados')
+  getEstadisticas() {
+    return this.estadosService.getEstadisticas();
+  }
+
+  /**
+   * Obtener posts por estado usando la vista posts_completos
+   * @param estadoNombre - borrador, en_revision, publicado, rechazado, archivado
+   */
+  @MessagePattern('getPostsPorEstado')
+  getPostsPorEstado(@Payload('estadoNombre') estadoNombre: string) {
+    return this.estadosService.getPostsPorEstado(estadoNombre);
+  }
 }
