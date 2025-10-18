@@ -32,6 +32,8 @@ export interface PostsRepository {
 
   setEstado(post_id: number, estado_id: number): Promise<void>;
   addCategorias(input: AddCategoriasPostInput): Promise<void>;
+  getPostCategorias(postId: number): Promise<Array<{ id: number; nombre: string; slug: string; color?: string }>>;
+  removeCategorias(postId: number, categoriaIds?: number[]): Promise<void>;
   createRevision(input: CreateRevisionPostInput): Promise<void>;
 
   // Métodos que usan vistas de la base de datos

@@ -163,6 +163,33 @@ export class PostsController {
     return this.postsService.quitarLike(payload.postId, payload.userId);
   }
 
+  // ==================== ENDPOINTS PARA CATEGORÍAS ====================
+
+  /**
+   * Agregar categorías a un post existente
+   * Usa la tabla posts_categorias (relación muchos a muchos)
+   */
+  @MessagePattern('addCategoriasToPost')
+  addCategoriasToPost(@Payload() payload: { postId: number; categoriaIds: number[] }) {
+    return this.postsService.addCategoriasToPost(payload.postId, payload.categoriaIds);
+  }
+
+  /**
+   * Obtener categorías de un post
+   */
+  @MessagePattern('getPostCategorias')
+  getPostCategorias(@Payload('postId', ParseIntPipe) postId: number) {
+    return this.postsService.getPostCategorias(postId);
+  }
+
+  /**
+   * Eliminar categorías de un post
+   */
+  @MessagePattern('removeCategoriasFromPost')
+  removeCategorias(@Payload() payload: { postId: number; categoriaIds?: number[] }) {
+    return this.postsService.removeCategorias(payload.postId, payload.categoriaIds);
+  }
+
   // ==================== ENDPOINTS PARA KEYWORDS ====================
 
   /**

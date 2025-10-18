@@ -186,6 +186,29 @@ export class PostsService {
     return this.repo.getDashboardOverview();
   }
 
+  // ==================== MÉTODOS PARA CATEGORÍAS ====================
+
+  /**
+   * Agregar categorías a un post existente
+   */
+  async addCategoriasToPost(postId: number, categoriaIds: number[]) {
+    return this.repo.addCategorias({ post_id: postId, categoria_ids: categoriaIds });
+  }
+
+  /**
+   * Obtener categorías de un post
+   */
+  async getPostCategorias(postId: number) {
+    return this.repo.getPostCategorias(postId);
+  }
+
+  /**
+   * Eliminar categorías de un post
+   */
+  async removeCategorias(postId: number, categoriaIds?: number[]) {
+    return this.repo.removeCategorias(postId, categoriaIds);
+  }
+
   // ==================== MÉTODOS PARA KEYWORDS ====================
 
   /**

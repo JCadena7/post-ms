@@ -19,21 +19,22 @@ export class PostsPgRepository implements PostsRepository {
     const q = this.db.sql`
       INSERT INTO posts (titulo, slug, extracto, contenido, imagen_destacada, usuario_id, estado_id, fecha_publicacion, tiempo_lectura)
       VALUES (${data.titulo}, ${data.slug ?? ''}, ${data.extracto ?? null}, ${data.contenido ?? null}, ${data.imagen_destacada ?? null}, ${data.usuario_id}, ${data.estado_id}, ${data.fecha_publicacion ?? null}, ${data.tiempo_lectura ?? null})
-      RETURNING id, titulo, slug, extracto, contenido, imagen_destacada, usuario_id, estado_id, fecha_publicacion, tiempo_lectura, views, likes, comments_count, shares, featured, allow_comments, is_pinned, created_at, updated_at
+      RETURNING id
     `;
-    const [row] = await this.db.query<Post>(q);
-    return row;
+    const [row] = await this.db.query<{ id: number }>(q);
+    // Retornar el post completo con categorías y keywords
+    return this.findById(row.id) as Promise<Post>;
   }
 
   async createWithCategorias(data: CreatePostInput, categoria_ids: number[]): Promise<Post> {
-    return this.db.$transaction<Post>(async (tx) => {
-      // Crear el post y obtener el registro completo
+    const postId = await this.db.$transaction<number>(async (tx) => {
+      // Crear el post y obtener el ID
       const insertPostQ = tx.sql`
         INSERT INTO posts (titulo, slug, extracto, contenido, imagen_destacada, usuario_id, estado_id, fecha_publicacion, tiempo_lectura)
         VALUES (${data.titulo}, ${data.slug ?? ''}, ${data.extracto ?? null}, ${data.contenido ?? null}, ${data.imagen_destacada ?? null}, ${data.usuario_id}, ${data.estado_id}, ${data.fecha_publicacion ?? null}, ${data.tiempo_lectura ?? null})
-        RETURNING id, titulo, slug, extracto, contenido, imagen_destacada, usuario_id, estado_id, fecha_publicacion, tiempo_lectura, views, likes, comments_count, shares, featured, allow_comments, is_pinned, created_at, updated_at
+        RETURNING id
       `;
-      const [post] = await tx.query<Post>(insertPostQ);
+      const [result] = await tx.query<{ id: number }>(insertPostQ);
 
       if (categoria_ids?.length) {
         const uniques = Array.from(new Set(categoria_ids));
@@ -45,19 +46,53 @@ export class PostsPgRepository implements PostsRepository {
         if (missing.length) {
           throw new Error(`Las categorías no existen: [${missing.join(', ')}]`);
         }
-
         for (const cid of uniques) {
-          const q = tx.sql`INSERT INTO posts_categorias (post_id, categoria_id) VALUES (${post.id}, ${cid}) ON CONFLICT DO NOTHING`;
+          const q = tx.sql`INSERT INTO posts_categorias (post_id, categoria_id) VALUES (${result.id}, ${cid}) ON CONFLICT DO NOTHING`;
           await tx.query(q);
         }
       }
 
-      return post;
+      return result.id;
     });
+    return this.findById(postId) as Promise<Post>;
   }
 
   async findAll(): Promise<Post[]> {
-    const q = this.db.sql`SELECT id, titulo, slug, extracto, contenido, imagen_destacada, usuario_id, estado_id, fecha_publicacion, tiempo_lectura, views, likes, comments_count, shares, featured, allow_comments, is_pinned, created_at, updated_at FROM posts ORDER BY created_at DESC`;
+    const q = this.db.sql`
+      SELECT 
+        p.id, p.titulo, p.slug, p.extracto, p.contenido, p.imagen_destacada, 
+        p.usuario_id, p.estado_id, p.fecha_publicacion, p.tiempo_lectura, 
+        p.views, p.likes, p.comments_count, p.shares, p.featured, 
+        p.allow_comments, p.is_pinned, p.created_at, p.updated_at,
+        COALESCE(
+          JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT(
+              'id', c.id,
+              'nombre', c.nombre,
+              'slug', c.slug,
+              'color', c.color
+            )
+          ) FILTER (WHERE c.id IS NOT NULL),
+          '[]'
+        ) as categorias,
+        COALESCE(
+          JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT(
+              'id', k.id,
+              'keyword', k.keyword,
+              'slug', k.slug
+            )
+          ) FILTER (WHERE k.id IS NOT NULL),
+          '[]'
+        ) as keywords
+      FROM posts p
+      LEFT JOIN posts_categorias pc ON p.id = pc.post_id
+      LEFT JOIN categorias c ON pc.categoria_id = c.id
+      LEFT JOIN post_keywords pk ON p.id = pk.post_id
+      LEFT JOIN keywords k ON pk.keyword_id = k.id
+      GROUP BY p.id
+      ORDER BY p.created_at DESC
+    `;
     return this.db.query<Post>(q);
   }
 
@@ -91,22 +126,95 @@ export class PostsPgRepository implements PostsRepository {
     const [countRow] = await this.db.query<{ count: number }>(countQ);
     const total = countRow?.count ?? 0;
 
-    // items
-    const selectBase = `SELECT p.id, p.titulo, p.slug, p.extracto, p.contenido, p.imagen_destacada, p.usuario_id, p.estado_id, p.fecha_publicacion, p.tiempo_lectura, p.views, p.likes, p.comments_count, p.shares, p.featured, p.allow_comments, p.is_pinned, p.created_at, p.updated_at FROM posts p ${whereSQL} ORDER BY p.created_at DESC`;
-    let selectQ: { text: string; values: any[] };
+    // items - Consulta con categorías y keywords
+    const selectWithRelations = `
+      SELECT 
+        p.id, p.titulo, p.slug, p.extracto, p.contenido, p.imagen_destacada, 
+        p.usuario_id, p.estado_id, p.fecha_publicacion, p.tiempo_lectura, 
+        p.views, p.likes, p.comments_count, p.shares, p.featured, 
+        p.allow_comments, p.is_pinned, p.created_at, p.updated_at,
+        COALESCE(
+          JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT(
+              'id', c.id,
+              'nombre', c.nombre,
+              'slug', c.slug,
+              'color', c.color
+            )
+          ) FILTER (WHERE c.id IS NOT NULL),
+          '[]'
+        ) as categorias,
+        COALESCE(
+          JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT(
+              'id', k.id,
+              'keyword', k.keyword,
+              'slug', k.slug
+            )
+          ) FILTER (WHERE k.id IS NOT NULL),
+          '[]'
+        ) as keywords
+      FROM posts p
+      LEFT JOIN posts_categorias pc ON p.id = pc.post_id
+      LEFT JOIN categorias c ON pc.categoria_id = c.id
+      LEFT JOIN post_keywords pk ON p.id = pk.post_id
+      LEFT JOIN keywords k ON pk.keyword_id = k.id
+      ${whereSQL}
+      GROUP BY p.id
+      ORDER BY p.created_at DESC
+    `;
+    
+    let selectQWithRelations: { text: string; values: any[] };
     if (paginate) {
       const offset = (page - 1) * limit;
-      selectQ = { text: `${selectBase} LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, values: [...values, limit, offset] };
+      selectQWithRelations = { 
+        text: `${selectWithRelations} LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, 
+        values: [...values, limit, offset] 
+      };
     } else {
-      selectQ = { text: selectBase, values };
+      selectQWithRelations = { text: selectWithRelations, values };
     }
-    const items = await this.db.query<Post>(selectQ);
+    const items = await this.db.query<Post>(selectQWithRelations);
 
     return { items, total, page: paginate ? page : 1, limit: paginate ? limit : items.length };
   }
 
   async findById(id: number): Promise<Post | null> {
-    const q = this.db.sql`SELECT id, titulo, slug, extracto, contenido, imagen_destacada, usuario_id, estado_id, fecha_publicacion, tiempo_lectura, views, likes, comments_count, shares, featured, allow_comments, is_pinned, created_at, updated_at FROM posts WHERE id = ${id}`;
+    const q = this.db.sql`
+      SELECT 
+        p.id, p.titulo, p.slug, p.extracto, p.contenido, p.imagen_destacada, 
+        p.usuario_id, p.estado_id, p.fecha_publicacion, p.tiempo_lectura, 
+        p.views, p.likes, p.comments_count, p.shares, p.featured, 
+        p.allow_comments, p.is_pinned, p.created_at, p.updated_at,
+        COALESCE(
+          JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT(
+              'id', c.id,
+              'nombre', c.nombre,
+              'slug', c.slug,
+              'color', c.color
+            )
+          ) FILTER (WHERE c.id IS NOT NULL),
+          '[]'
+        ) as categorias,
+        COALESCE(
+          JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT(
+              'id', k.id,
+              'keyword', k.keyword,
+              'slug', k.slug
+            )
+          ) FILTER (WHERE k.id IS NOT NULL),
+          '[]'
+        ) as keywords
+      FROM posts p
+      LEFT JOIN posts_categorias pc ON p.id = pc.post_id
+      LEFT JOIN categorias c ON pc.categoria_id = c.id
+      LEFT JOIN post_keywords pk ON p.id = pk.post_id
+      LEFT JOIN keywords k ON pk.keyword_id = k.id
+      WHERE p.id = ${id}
+      GROUP BY p.id
+    `;
     const rows = await this.db.query<Post>(q);
     return rows[0] ?? null;
   }
@@ -140,9 +248,10 @@ export class PostsPgRepository implements PostsRepository {
 
     if (!fields.length) return this.findById(id);
 
-    const text = `UPDATE posts SET ${fields.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = $${fields.length + 1} RETURNING id, titulo, slug, extracto, contenido, imagen_destacada, usuario_id, estado_id, fecha_publicacion, tiempo_lectura, views, likes, comments_count, shares, featured, allow_comments, is_pinned, created_at, updated_at`;
-    const rows = await this.db.query<Post>({ text, values: [...values, id] });
-    return rows[0] ?? null;
+    const text = `UPDATE posts SET ${fields.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = $${fields.length + 1} RETURNING id`;
+    await this.db.query({ text, values: [...values, id] });
+    // Retornar el post completo con categorías y keywords
+    return this.findById(id);
   }
 
   async remove(id: number): Promise<void> {
@@ -176,6 +285,38 @@ export class PostsPgRepository implements PostsRepository {
     });
   }
 
+  /**
+   * Obtener categorías de un post
+   */
+  async getPostCategorias(postId: number): Promise<Array<{ id: number; nombre: string; slug: string; color?: string }>> {
+    const q = this.db.sql`
+      SELECT c.id, c.nombre, c.slug, c.color
+      FROM categorias c
+      INNER JOIN posts_categorias pc ON c.id = pc.categoria_id
+      WHERE pc.post_id = ${postId}
+      ORDER BY c.nombre
+    `;
+    return this.db.query(q);
+  }
+
+  /**
+   * Eliminar categorías de un post
+   */
+  async removeCategorias(postId: number, categoriaIds?: number[]): Promise<void> {
+    if (categoriaIds && categoriaIds.length > 0) {
+      // Eliminar categorías específicas
+      const q = { 
+        text: 'DELETE FROM posts_categorias WHERE post_id = $1 AND categoria_id = ANY($2::int[])', 
+        values: [postId, categoriaIds] 
+      };
+      await this.db.query(q);
+    } else {
+      // Eliminar todas las categorías del post
+      const q = this.db.sql`DELETE FROM posts_categorias WHERE post_id = ${postId}`;
+      await this.db.query(q);
+    }
+  }
+
   async createRevision(input: CreateRevisionPostInput): Promise<void> {
     const q = this.db.sql`
       INSERT INTO revisiones_posts (post_id, contenido_anterior, estado_anterior, usuario_id, comentario)
@@ -188,27 +329,48 @@ export class PostsPgRepository implements PostsRepository {
 
   /**
    * Obtener posts completos usando la vista posts_completos
-   * Incluye información del autor y estado
+   * Incluye información del autor, estado, categorías y keywords
    */
   async findPostsCompletos(limit: number = 20): Promise<Array<any>> {
     const q = this.db.sql`
       SELECT 
-        id, titulo, slug, extracto, contenido, imagen_destacada,
-        views, likes, comments_count, shares, featured, is_pinned,
-        fecha_publicacion, tiempo_lectura,
-        autor_id, autor_nombre, autor_username, autor_avatar,
-        estado_id, estado, estado_descripcion,
-        created_at, updated_at
-      FROM posts_completos
-      ORDER BY created_at DESC
+        pc.*,
+        COALESCE(
+          JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT(
+              'id', c.id,
+              'nombre', c.nombre,
+              'slug', c.slug,
+              'color', c.color
+            )
+          ) FILTER (WHERE c.id IS NOT NULL),
+          '[]'
+        ) as categorias,
+        COALESCE(
+          JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT(
+              'id', k.id,
+              'keyword', k.keyword,
+              'slug', k.slug
+            )
+          ) FILTER (WHERE k.id IS NOT NULL),
+          '[]'
+        ) as keywords
+      FROM posts_completos pc
+      LEFT JOIN posts_categorias pcat ON pc.id = pcat.post_id
+      LEFT JOIN categorias c ON pcat.categoria_id = c.id
+      LEFT JOIN post_keywords pk ON pc.id = pk.post_id
+      LEFT JOIN keywords k ON pk.keyword_id = k.id
+      GROUP BY pc.id, pc.titulo, pc.slug, pc.extracto, pc.contenido, pc.imagen_destacada,
+               pc.views, pc.likes, pc.comments_count, pc.shares, pc.featured, pc.is_pinned,
+               pc.fecha_publicacion, pc.tiempo_lectura, pc.autor_id, pc.autor_nombre, 
+               pc.autor_username, pc.autor_avatar, pc.estado_id, pc.estado, pc.estado_descripcion,
+               pc.created_at, pc.updated_at
+      ORDER BY pc.created_at DESC
       LIMIT ${limit}
     `;
     return this.db.query(q);
   }
-
-  /**
-   * Obtener posts populares usando la vista posts_populares
-   */
   async findPostsPopulares(limit: number = 10): Promise<Array<any>> {
     const q = this.db.sql`
       SELECT 
