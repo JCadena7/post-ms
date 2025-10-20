@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PG_DB } from '../../database/tokens';
 import type { DB } from '../../database/pg';
-import { PostsRepository, CreatePostInput, UpdatePostInput, AddCategoriasPostInput, CreateRevisionPostInput, FindPostsInput, FindPostsResult } from '../domain/posts.repository';
+import { PostsRepository, CreatePostInput, UpdatePostInput, AddCategoriasPostInput, CreateRevisionPostInput, FindPostsInput, FindPostsResult, CreatePostSeoInput, UpdatePostSeoInput, CreatePostEditorialInput, UpdatePostEditorialInput } from '../domain/posts.repository';
 import { Post } from '../domain/post';
 
 @Injectable()
@@ -64,6 +64,12 @@ export class PostsPgRepository implements PostsRepository {
         p.usuario_id, p.estado_id, p.fecha_publicacion, p.tiempo_lectura, 
         p.views, p.likes, p.comments_count, p.shares, p.featured, 
         p.allow_comments, p.is_pinned, p.created_at, p.updated_at,
+        JSONB_BUILD_OBJECT(
+          'id', u.id,
+          'name', CONCAT(u.first_name, ' ', u.last_name),
+          'username', u.username,
+          'avatar', u.avatar
+        ) as author,
         COALESCE(
           JSON_AGG(
             DISTINCT JSONB_BUILD_OBJECT(
@@ -86,11 +92,12 @@ export class PostsPgRepository implements PostsRepository {
           '[]'
         ) as keywords
       FROM posts p
+      LEFT JOIN usuarios u ON p.usuario_id = u.id
       LEFT JOIN posts_categorias pc ON p.id = pc.post_id
       LEFT JOIN categorias c ON pc.categoria_id = c.id
       LEFT JOIN post_keywords pk ON p.id = pk.post_id
       LEFT JOIN keywords k ON pk.keyword_id = k.id
-      GROUP BY p.id
+      GROUP BY p.id, u.id, u.first_name, u.last_name, u.username, u.avatar
       ORDER BY p.created_at DESC
     `;
     return this.db.query<Post>(q);
@@ -133,6 +140,12 @@ export class PostsPgRepository implements PostsRepository {
         p.usuario_id, p.estado_id, p.fecha_publicacion, p.tiempo_lectura, 
         p.views, p.likes, p.comments_count, p.shares, p.featured, 
         p.allow_comments, p.is_pinned, p.created_at, p.updated_at,
+        JSONB_BUILD_OBJECT(
+          'id', u.id,
+          'name', CONCAT(u.first_name, ' ', u.last_name),
+          'username', u.username,
+          'avatar', u.avatar
+        ) as author,
         COALESCE(
           JSON_AGG(
             DISTINCT JSONB_BUILD_OBJECT(
@@ -155,12 +168,13 @@ export class PostsPgRepository implements PostsRepository {
           '[]'
         ) as keywords
       FROM posts p
+      LEFT JOIN usuarios u ON p.usuario_id = u.id
       LEFT JOIN posts_categorias pc ON p.id = pc.post_id
       LEFT JOIN categorias c ON pc.categoria_id = c.id
       LEFT JOIN post_keywords pk ON p.id = pk.post_id
       LEFT JOIN keywords k ON pk.keyword_id = k.id
       ${whereSQL}
-      GROUP BY p.id
+      GROUP BY p.id, u.id, u.first_name, u.last_name, u.username, u.avatar
       ORDER BY p.created_at DESC
     `;
     
@@ -186,6 +200,12 @@ export class PostsPgRepository implements PostsRepository {
         p.usuario_id, p.estado_id, p.fecha_publicacion, p.tiempo_lectura, 
         p.views, p.likes, p.comments_count, p.shares, p.featured, 
         p.allow_comments, p.is_pinned, p.created_at, p.updated_at,
+        JSONB_BUILD_OBJECT(
+          'id', u.id,
+          'name', CONCAT(u.first_name, ' ', u.last_name),
+          'username', u.username,
+          'avatar', u.avatar
+        ) as author,
         COALESCE(
           JSON_AGG(
             DISTINCT JSONB_BUILD_OBJECT(
@@ -208,12 +228,13 @@ export class PostsPgRepository implements PostsRepository {
           '[]'
         ) as keywords
       FROM posts p
+      LEFT JOIN usuarios u ON p.usuario_id = u.id
       LEFT JOIN posts_categorias pc ON p.id = pc.post_id
       LEFT JOIN categorias c ON pc.categoria_id = c.id
       LEFT JOIN post_keywords pk ON p.id = pk.post_id
       LEFT JOIN keywords k ON pk.keyword_id = k.id
       WHERE p.id = ${id}
-      GROUP BY p.id
+      GROUP BY p.id, u.id, u.first_name, u.last_name, u.username, u.avatar
     `;
     const rows = await this.db.query<Post>(q);
     return rows[0] ?? null;
@@ -649,5 +670,176 @@ export class PostsPgRepository implements PostsRepository {
       LIMIT ${limit}
     `;
     return this.db.query(q);
+  }
+
+  // ==================== MÉTODOS PARA SEO ====================
+
+  /**
+   * Crear información SEO para un post
+   */
+  async createPostSeo(data: CreatePostSeoInput): Promise<any> {
+    const q = this.db.sql`
+      INSERT INTO post_seo (
+        post_id, meta_title, meta_description, canonical_url, 
+        og_image, focus_keyword, schema_markup
+      )
+      VALUES (
+        ${data.post_id}, 
+        ${data.meta_title ?? null}, 
+        ${data.meta_description ?? null}, 
+        ${data.canonical_url ?? null}, 
+        ${data.og_image ?? null}, 
+        ${data.focus_keyword ?? null}, 
+        ${data.schema_markup ?? null}
+      )
+      RETURNING *
+    `;
+    const [row] = await this.db.query(q);
+    return row;
+  }
+
+  /**
+   * Actualizar información SEO de un post
+   */
+  async updatePostSeo(postId: number, data: UpdatePostSeoInput): Promise<any> {
+    const fields: string[] = [];
+    const values: any[] = [];
+
+    const setCol = (col: string, val: any) => {
+      fields.push(`${col} = $${fields.length + 1}`);
+      values.push(val);
+    };
+
+    if (data.meta_title !== undefined) setCol('meta_title', data.meta_title);
+    if (data.meta_description !== undefined) setCol('meta_description', data.meta_description);
+    if (data.canonical_url !== undefined) setCol('canonical_url', data.canonical_url);
+    if (data.og_image !== undefined) setCol('og_image', data.og_image);
+    if (data.focus_keyword !== undefined) setCol('focus_keyword', data.focus_keyword);
+    if (data.schema_markup !== undefined) setCol('schema_markup', data.schema_markup);
+
+    if (!fields.length) return this.getPostSeo(postId);
+
+    const text = `
+      UPDATE post_seo 
+      SET ${fields.join(', ')}, updated_at = CURRENT_TIMESTAMP 
+      WHERE post_id = $${fields.length + 1} 
+      RETURNING *
+    `;
+    const [row] = await this.db.query({ text, values: [...values, postId] });
+    return row;
+  }
+
+  /**
+   * Obtener información SEO de un post
+   */
+  async getPostSeo(postId: number): Promise<any | null> {
+    const q = this.db.sql`
+      SELECT * FROM post_seo WHERE post_id = ${postId}
+    `;
+    const [row] = await this.db.query(q);
+    return row ?? null;
+  }
+
+  /**
+   * Eliminar información SEO de un post
+   */
+  async deletePostSeo(postId: number): Promise<void> {
+    const q = this.db.sql`
+      DELETE FROM post_seo WHERE post_id = ${postId}
+    `;
+    await this.db.query(q);
+  }
+
+  // ==================== MÉTODOS PARA EDITORIAL ====================
+
+  /**
+   * Crear información editorial para un post
+   */
+  async createPostEditorial(data: CreatePostEditorialInput): Promise<any> {
+    const q = this.db.sql`
+      INSERT INTO post_editorial (
+        post_id, reviewer_id, review_date, review_notes,
+        editor_id, edit_date, edit_notes, scheduled_date, priority
+      )
+      VALUES (
+        ${data.post_id},
+        ${data.reviewer_id ?? null},
+        ${data.review_date ?? null},
+        ${data.review_notes ?? null},
+        ${data.editor_id ?? null},
+        ${data.edit_date ?? null},
+        ${data.edit_notes ?? null},
+        ${data.scheduled_date ?? null},
+        ${data.priority ?? null}
+      )
+      RETURNING *
+    `;
+    const [row] = await this.db.query(q);
+    return row;
+  }
+
+  /**
+   * Actualizar información editorial de un post
+   */
+  async updatePostEditorial(postId: number, data: UpdatePostEditorialInput): Promise<any> {
+    const fields: string[] = [];
+    const values: any[] = [];
+
+    const setCol = (col: string, val: any) => {
+      fields.push(`${col} = $${fields.length + 1}`);
+      values.push(val);
+    };
+
+    if (data.reviewer_id !== undefined) setCol('reviewer_id', data.reviewer_id);
+    if (data.review_date !== undefined) setCol('review_date', data.review_date);
+    if (data.review_notes !== undefined) setCol('review_notes', data.review_notes);
+    if (data.editor_id !== undefined) setCol('editor_id', data.editor_id);
+    if (data.edit_date !== undefined) setCol('edit_date', data.edit_date);
+    if (data.edit_notes !== undefined) setCol('edit_notes', data.edit_notes);
+    if (data.scheduled_date !== undefined) setCol('scheduled_date', data.scheduled_date);
+    if (data.priority !== undefined) setCol('priority', data.priority);
+
+    if (!fields.length) return this.getPostEditorial(postId);
+
+    const text = `
+      UPDATE post_editorial 
+      SET ${fields.join(', ')}, updated_at = CURRENT_TIMESTAMP 
+      WHERE post_id = $${fields.length + 1} 
+      RETURNING *
+    `;
+    const [row] = await this.db.query({ text, values: [...values, postId] });
+    return row;
+  }
+
+  /**
+   * Obtener información editorial de un post
+   */
+  async getPostEditorial(postId: number): Promise<any | null> {
+    const q = this.db.sql`
+      SELECT 
+        pe.*,
+        r.username as reviewer_username,
+        r.first_name as reviewer_first_name,
+        r.last_name as reviewer_last_name,
+        e.username as editor_username,
+        e.first_name as editor_first_name,
+        e.last_name as editor_last_name
+      FROM post_editorial pe
+      LEFT JOIN usuarios r ON pe.reviewer_id = r.id
+      LEFT JOIN usuarios e ON pe.editor_id = e.id
+      WHERE pe.post_id = ${postId}
+    `;
+    const [row] = await this.db.query(q);
+    return row ?? null;
+  }
+
+  /**
+   * Eliminar información editorial de un post
+   */
+  async deletePostEditorial(postId: number): Promise<void> {
+    const q = this.db.sql`
+      DELETE FROM post_editorial WHERE post_id = ${postId}
+    `;
+    await this.db.query(q);
   }
 }

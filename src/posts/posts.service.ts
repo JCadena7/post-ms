@@ -252,4 +252,64 @@ export class PostsService {
   async getKeywordsMasUsadas(limit: number = 50) {
     return this.repo.getKeywordsMasUsadas(limit);
   }
+
+  // ==================== MÉTODOS PARA SEO ====================
+
+  /**
+   * Crear información SEO para un post
+   */
+  async createPostSeo(data: any) {
+    return this.repo.createPostSeo(data);
+  }
+
+  /**
+   * Actualizar información SEO de un post
+   */
+  async updatePostSeo(postId: number, data: any) {
+    return this.repo.updatePostSeo(postId, data);
+  }
+
+  /**
+   * Obtener información SEO de un post
+   */
+  async getPostSeo(postId: number) {
+    return this.repo.getPostSeo(postId);
+  }
+
+  /**
+   * Eliminar información SEO de un post
+   */
+  async deletePostSeo(postId: number) {
+    return this.repo.deletePostSeo(postId);
+  }
+
+  // ==================== MÉTODOS PARA EDITORIAL ====================
+
+  /**
+   * Crear información editorial para un post
+   */
+  async createPostEditorial(data: any) {
+    return this.repo.createPostEditorial(data);
+  }
+
+  /**
+   * Actualizar información editorial de un post
+   */
+  async updatePostEditorial(postId: number, data: any) {
+    return this.repo.updatePostEditorial(postId, data);
+  }
+
+  /**
+   * Obtener información editorial de un post
+   */
+  async getPostEditorial(postId: number) {
+    return this.repo.getPostEditorial(postId);
+  }
+
+  /**
+   * Eliminar información editorial de un post
+   */
+  async deletePostEditorial(postId: number) {
+    return this.repo.deletePostEditorial(postId);
+  }
 }

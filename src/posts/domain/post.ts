@@ -18,4 +18,10 @@ export interface Post {
   is_pinned?: boolean;
   created_at: string | Date;
   updated_at: string | Date;
+  author?: {
+    id: number;
+    name: string;
+    username: string;
+    avatar?: string | null;
+  };
 }

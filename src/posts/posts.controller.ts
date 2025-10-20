@@ -240,4 +240,72 @@ export class PostsController {
   getKeywordsMasUsadas(@Payload('limit') limit?: number) {
     return this.postsService.getKeywordsMasUsadas(limit ?? 50);
   }
+
+  // ==================== ENDPOINTS PARA SEO ====================
+
+  /**
+   * Crear información SEO para un post
+   */
+  @MessagePattern('createPostSeo')
+  createPostSeo(@Payload() data: any) {
+    return this.postsService.createPostSeo(data);
+  }
+
+  /**
+   * Actualizar información SEO de un post
+   */
+  @MessagePattern('updatePostSeo')
+  updatePostSeo(@Payload() payload: { postId: number; data: any }) {
+    return this.postsService.updatePostSeo(payload.postId, payload.data);
+  }
+
+  /**
+   * Obtener información SEO de un post
+   */
+  @MessagePattern('getPostSeo')
+  getPostSeo(@Payload('postId', ParseIntPipe) postId: number) {
+    return this.postsService.getPostSeo(postId);
+  }
+
+  /**
+   * Eliminar información SEO de un post
+   */
+  @MessagePattern('deletePostSeo')
+  deletePostSeo(@Payload('postId', ParseIntPipe) postId: number) {
+    return this.postsService.deletePostSeo(postId);
+  }
+
+  // ==================== ENDPOINTS PARA EDITORIAL ====================
+
+  /**
+   * Crear información editorial para un post
+   */
+  @MessagePattern('createPostEditorial')
+  createPostEditorial(@Payload() data: any) {
+    return this.postsService.createPostEditorial(data);
+  }
+
+  /**
+   * Actualizar información editorial de un post
+   */
+  @MessagePattern('updatePostEditorial')
+  updatePostEditorial(@Payload() payload: { postId: number; data: any }) {
+    return this.postsService.updatePostEditorial(payload.postId, payload.data);
+  }
+
+  /**
+   * Obtener información editorial de un post
+   */
+  @MessagePattern('getPostEditorial')
+  getPostEditorial(@Payload('postId', ParseIntPipe) postId: number) {
+    return this.postsService.getPostEditorial(postId);
+  }
+
+  /**
+   * Eliminar información editorial de un post
+   */
+  @MessagePattern('deletePostEditorial')
+  deletePostEditorial(@Payload('postId', ParseIntPipe) postId: number) {
+    return this.postsService.deletePostEditorial(postId);
+  }
 }

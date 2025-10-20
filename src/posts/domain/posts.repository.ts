@@ -60,6 +60,18 @@ export interface PostsRepository {
   removeKeywords(postId: number, keywordIds?: number[]): Promise<void>;
   findOrCreateKeyword(keyword: string): Promise<{ id: number; keyword: string; slug: string }>;
   getKeywordsMasUsadas(limit: number): Promise<Array<any>>;
+
+  // Métodos para SEO (tabla post_seo)
+  createPostSeo(data: CreatePostSeoInput): Promise<any>;
+  updatePostSeo(postId: number, data: UpdatePostSeoInput): Promise<any>;
+  getPostSeo(postId: number): Promise<any | null>;
+  deletePostSeo(postId: number): Promise<void>;
+
+  // Métodos para Editorial (tabla post_editorial)
+  createPostEditorial(data: CreatePostEditorialInput): Promise<any>;
+  updatePostEditorial(postId: number, data: UpdatePostEditorialInput): Promise<any>;
+  getPostEditorial(postId: number): Promise<any | null>;
+  deletePostEditorial(postId: number): Promise<void>;
 }
 
 export interface FindPostsInput {
@@ -76,4 +88,46 @@ export interface FindPostsResult {
   total: number;
   page: number;
   limit: number;
+}
+
+export interface CreatePostSeoInput {
+  post_id: number;
+  meta_title?: string;
+  meta_description?: string;
+  canonical_url?: string;
+  og_image?: string;
+  focus_keyword?: string;
+  schema_markup?: string;
+}
+
+export interface UpdatePostSeoInput {
+  meta_title?: string;
+  meta_description?: string;
+  canonical_url?: string;
+  og_image?: string;
+  focus_keyword?: string;
+  schema_markup?: string;
+}
+
+export interface CreatePostEditorialInput {
+  post_id: number;
+  reviewer_id?: number;
+  review_date?: Date | string;
+  review_notes?: string;
+  editor_id?: number;
+  edit_date?: Date | string;
+  edit_notes?: string;
+  scheduled_date?: Date | string;
+  priority?: number;
+}
+
+export interface UpdatePostEditorialInput {
+  reviewer_id?: number;
+  review_date?: Date | string;
+  review_notes?: string;
+  editor_id?: number;
+  edit_date?: Date | string;
+  edit_notes?: string;
+  scheduled_date?: Date | string;
+  priority?: number;
 }
