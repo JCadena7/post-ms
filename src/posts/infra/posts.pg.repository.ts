@@ -90,14 +90,27 @@ export class PostsPgRepository implements PostsRepository {
             )
           ) FILTER (WHERE k.id IS NOT NULL),
           '[]'
-        ) as keywords
+        ) as keywords,
+        JSONB_BUILD_OBJECT(
+          'meta_title', ps.meta_title,
+          'meta_description', ps.meta_description,
+          'focus_keyword', ps.focus_keyword,
+          'readabilityScore', ps.readability_score
+        ) as seo,
+        JSONB_BUILD_OBJECT(
+          'reviewer_id', pe.reviewer_id,
+          'review_date', pe.reviewed_at,
+          'review_notes', pe.review_notes
+        ) as editorial
       FROM posts p
       LEFT JOIN usuarios u ON p.usuario_id = u.id
       LEFT JOIN posts_categorias pc ON p.id = pc.post_id
       LEFT JOIN categorias c ON pc.categoria_id = c.id
       LEFT JOIN post_keywords pk ON p.id = pk.post_id
       LEFT JOIN keywords k ON pk.keyword_id = k.id
-      GROUP BY p.id, u.id, u.first_name, u.last_name, u.username, u.avatar
+      LEFT JOIN post_seo ps ON p.id = ps.post_id
+      LEFT JOIN post_editorial pe ON p.id = pe.post_id
+      GROUP BY p.id, u.id, u.first_name, u.last_name, u.username, u.avatar, ps.meta_title, ps.meta_description, ps.focus_keyword, ps.readability_score, pe.reviewer_id, pe.reviewed_at, pe.review_notes
       ORDER BY p.created_at DESC
     `;
     return this.db.query<Post>(q);
@@ -133,7 +146,7 @@ export class PostsPgRepository implements PostsRepository {
     const [countRow] = await this.db.query<{ count: number }>(countQ);
     const total = countRow?.count ?? 0;
 
-    // items - Consulta con categorías y keywords
+    // items - Consulta con categorías, keywords, SEO y editorial
     const selectWithRelations = `
       SELECT 
         p.id, p.titulo, p.slug, p.extracto, p.contenido, p.imagen_destacada, 
@@ -166,15 +179,28 @@ export class PostsPgRepository implements PostsRepository {
             )
           ) FILTER (WHERE k.id IS NOT NULL),
           '[]'
-        ) as keywords
+        ) as keywords,
+        JSONB_BUILD_OBJECT(
+          'meta_title', ps.meta_title,
+          'meta_description', ps.meta_description,
+          'focus_keyword', ps.focus_keyword,
+          'readabilityScore', ps.readability_score
+        ) as seo,
+        JSONB_BUILD_OBJECT(
+          'reviewer_id', pe.reviewer_id,
+          'review_date', pe.reviewed_at,
+          'review_notes', pe.review_notes
+        ) as editorial
       FROM posts p
       LEFT JOIN usuarios u ON p.usuario_id = u.id
       LEFT JOIN posts_categorias pc ON p.id = pc.post_id
       LEFT JOIN categorias c ON pc.categoria_id = c.id
       LEFT JOIN post_keywords pk ON p.id = pk.post_id
       LEFT JOIN keywords k ON pk.keyword_id = k.id
+      LEFT JOIN post_seo ps ON p.id = ps.post_id
+      LEFT JOIN post_editorial pe ON p.id = pe.post_id
       ${whereSQL}
-      GROUP BY p.id, u.id, u.first_name, u.last_name, u.username, u.avatar
+      GROUP BY p.id, u.id, u.first_name, u.last_name, u.username, u.avatar, ps.meta_title, ps.meta_description, ps.focus_keyword, ps.readability_score, pe.reviewer_id, pe.reviewed_at, pe.review_notes
       ORDER BY p.created_at DESC
     `;
     
@@ -226,15 +252,28 @@ export class PostsPgRepository implements PostsRepository {
             )
           ) FILTER (WHERE k.id IS NOT NULL),
           '[]'
-        ) as keywords
+        ) as keywords,
+        JSONB_BUILD_OBJECT(
+          'meta_title', ps.meta_title,
+          'meta_description', ps.meta_description,
+          'focus_keyword', ps.focus_keyword,
+          'readabilityScore', ps.readability_score
+        ) as seo,
+        JSONB_BUILD_OBJECT(
+          'reviewer_id', pe.reviewer_id,
+          'review_date', pe.reviewed_at,
+          'review_notes', pe.review_notes
+        ) as editorial
       FROM posts p
       LEFT JOIN usuarios u ON p.usuario_id = u.id
       LEFT JOIN posts_categorias pc ON p.id = pc.post_id
       LEFT JOIN categorias c ON pc.categoria_id = c.id
       LEFT JOIN post_keywords pk ON p.id = pk.post_id
       LEFT JOIN keywords k ON pk.keyword_id = k.id
+      LEFT JOIN post_seo ps ON p.id = ps.post_id
+      LEFT JOIN post_editorial pe ON p.id = pe.post_id
       WHERE p.id = ${id}
-      GROUP BY p.id, u.id, u.first_name, u.last_name, u.username, u.avatar
+      GROUP BY p.id, u.id, u.first_name, u.last_name, u.username, u.avatar, ps.meta_title, ps.meta_description, ps.focus_keyword, ps.readability_score, pe.reviewer_id, pe.reviewed_at, pe.review_notes
     `;
     const rows = await this.db.query<Post>(q);
     return rows[0] ?? null;
@@ -681,16 +720,18 @@ export class PostsPgRepository implements PostsRepository {
     const q = this.db.sql`
       INSERT INTO post_seo (
         post_id, meta_title, meta_description, canonical_url, 
-        og_image, focus_keyword, schema_markup
+        og_title, og_description, og_image, focus_keyword, readability_score
       )
       VALUES (
         ${data.post_id}, 
         ${data.meta_title ?? null}, 
         ${data.meta_description ?? null}, 
         ${data.canonical_url ?? null}, 
+        ${data.og_title ?? null}, 
+        ${data.og_description ?? null}, 
         ${data.og_image ?? null}, 
         ${data.focus_keyword ?? null}, 
-        ${data.schema_markup ?? null}
+        ${data.readability_score ?? null}
       )
       RETURNING *
     `;
@@ -713,9 +754,11 @@ export class PostsPgRepository implements PostsRepository {
     if (data.meta_title !== undefined) setCol('meta_title', data.meta_title);
     if (data.meta_description !== undefined) setCol('meta_description', data.meta_description);
     if (data.canonical_url !== undefined) setCol('canonical_url', data.canonical_url);
+    if (data.og_title !== undefined) setCol('og_title', data.og_title);
+    if (data.og_description !== undefined) setCol('og_description', data.og_description);
     if (data.og_image !== undefined) setCol('og_image', data.og_image);
     if (data.focus_keyword !== undefined) setCol('focus_keyword', data.focus_keyword);
-    if (data.schema_markup !== undefined) setCol('schema_markup', data.schema_markup);
+    if (data.readability_score !== undefined) setCol('readability_score', data.readability_score);
 
     if (!fields.length) return this.getPostSeo(postId);
 
@@ -758,19 +801,17 @@ export class PostsPgRepository implements PostsRepository {
   async createPostEditorial(data: CreatePostEditorialInput): Promise<any> {
     const q = this.db.sql`
       INSERT INTO post_editorial (
-        post_id, reviewer_id, review_date, review_notes,
-        editor_id, edit_date, edit_notes, scheduled_date, priority
+        post_id, reviewer_id, reviewed_at, review_notes,
+        approved_by, submitted_at, editorial_status
       )
       VALUES (
         ${data.post_id},
         ${data.reviewer_id ?? null},
-        ${data.review_date ?? null},
+        ${data.reviewed_at ?? null},
         ${data.review_notes ?? null},
-        ${data.editor_id ?? null},
-        ${data.edit_date ?? null},
-        ${data.edit_notes ?? null},
-        ${data.scheduled_date ?? null},
-        ${data.priority ?? null}
+        ${data.approved_by ?? null},
+        ${data.submitted_at ?? null},
+        ${data.editorial_status ?? null}
       )
       RETURNING *
     `;
@@ -791,13 +832,11 @@ export class PostsPgRepository implements PostsRepository {
     };
 
     if (data.reviewer_id !== undefined) setCol('reviewer_id', data.reviewer_id);
-    if (data.review_date !== undefined) setCol('review_date', data.review_date);
+    if (data.reviewed_at !== undefined) setCol('reviewed_at', data.reviewed_at);
     if (data.review_notes !== undefined) setCol('review_notes', data.review_notes);
-    if (data.editor_id !== undefined) setCol('editor_id', data.editor_id);
-    if (data.edit_date !== undefined) setCol('edit_date', data.edit_date);
-    if (data.edit_notes !== undefined) setCol('edit_notes', data.edit_notes);
-    if (data.scheduled_date !== undefined) setCol('scheduled_date', data.scheduled_date);
-    if (data.priority !== undefined) setCol('priority', data.priority);
+    if (data.approved_by !== undefined) setCol('approved_by', data.approved_by);
+    if (data.submitted_at !== undefined) setCol('submitted_at', data.submitted_at);
+    if (data.editorial_status !== undefined) setCol('editorial_status', data.editorial_status);
 
     if (!fields.length) return this.getPostEditorial(postId);
 

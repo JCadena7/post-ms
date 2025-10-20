@@ -95,39 +95,39 @@ export interface CreatePostSeoInput {
   meta_title?: string;
   meta_description?: string;
   canonical_url?: string;
+  og_title?: string;
+  og_description?: string;
   og_image?: string;
   focus_keyword?: string;
-  schema_markup?: string;
+  readability_score?: number;
 }
 
 export interface UpdatePostSeoInput {
   meta_title?: string;
   meta_description?: string;
   canonical_url?: string;
+  og_title?: string;
+  og_description?: string;
   og_image?: string;
   focus_keyword?: string;
-  schema_markup?: string;
+  readability_score?: number;
 }
 
 export interface CreatePostEditorialInput {
   post_id: number;
   reviewer_id?: number;
-  review_date?: Date | string;
+  reviewed_at?: Date | string;
   review_notes?: string;
-  editor_id?: number;
-  edit_date?: Date | string;
-  edit_notes?: string;
-  scheduled_date?: Date | string;
-  priority?: number;
+  approved_by?: number;
+  submitted_at?: Date | string;
+  editorial_status?: string;
 }
 
 export interface UpdatePostEditorialInput {
   reviewer_id?: number;
-  review_date?: Date | string;
+  reviewed_at?: Date | string;
   review_notes?: string;
-  editor_id?: number;
-  edit_date?: Date | string;
-  edit_notes?: string;
-  scheduled_date?: Date | string;
-  priority?: number;
+  approved_by?: number;
+  submitted_at?: Date | string;
+  editorial_status?: string;
 }

@@ -10,7 +10,7 @@ export class CreatePostEditorialDto {
 
   @IsOptional()
   @IsDateString()
-  review_date?: string;
+  reviewed_at?: string;
 
   @IsOptional()
   @IsString()
@@ -18,21 +18,13 @@ export class CreatePostEditorialDto {
 
   @IsOptional()
   @IsInt()
-  editor_id?: number;
+  approved_by?: number;
 
   @IsOptional()
   @IsDateString()
-  edit_date?: string;
+  submitted_at?: string;
 
   @IsOptional()
   @IsString()
-  edit_notes?: string;
-
-  @IsOptional()
-  @IsDateString()
-  scheduled_date?: string;
-
-  @IsOptional()
-  @IsInt()
-  priority?: number;
+  editorial_status?: string;
 }

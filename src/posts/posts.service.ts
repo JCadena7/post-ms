@@ -12,7 +12,19 @@ export class PostsService {
   ) {}
 
   async create(createPostDto: CreatePostDto) {
-    const { categoria_ids, keyword_ids, new_keywords, ...data } = createPostDto as any;
+    const { 
+      categoria_ids, 
+      keyword_ids, 
+      new_keywords, 
+      meta_title,
+      meta_description,
+      focus_keyword,
+      readabilityScore,
+      reviewer_id,
+      review_date,
+      review_notes,
+      ...data 
+    } = createPostDto as any;
     
     // Crear el post (con o sin categorías)
     let post;
@@ -32,7 +44,29 @@ export class PostsService {
       await this.repo.createAndAddKeywords(post.id, new_keywords);
     }
 
-    return post;
+    // Crear información SEO si se proporcionó
+    if (meta_title || meta_description || focus_keyword || readabilityScore !== undefined) {
+      await this.repo.createPostSeo({
+        post_id: post.id,
+        meta_title,
+        meta_description,
+        focus_keyword,
+        readability_score: readabilityScore,
+      });
+    }
+
+    // Crear información editorial si se proporcionó
+    if (reviewer_id || review_date || review_notes) {
+      await this.repo.createPostEditorial({
+        post_id: post.id,
+        reviewer_id,
+        reviewed_at: review_date,
+        review_notes,
+      });
+    }
+
+    // Retornar el post completo con toda la información actualizada
+    return this.repo.findById(post.id);
   }
 
   findAll() {

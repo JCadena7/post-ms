@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsInt, IsOptional, IsString, MaxLength, IsNumber } from 'class-validator';
 
 export class CreatePostSeoDto {
   @IsInt()
@@ -21,6 +21,15 @@ export class CreatePostSeoDto {
   @IsOptional()
   @IsString()
   @MaxLength(255)
+  og_title?: string;
+
+  @IsOptional()
+  @IsString()
+  og_description?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
   og_image?: string;
 
   @IsOptional()
@@ -29,6 +38,6 @@ export class CreatePostSeoDto {
   focus_keyword?: string;
 
   @IsOptional()
-  @IsString()
-  schema_markup?: string;
+  @IsNumber()
+  readability_score?: number;
 }
