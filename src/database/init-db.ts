@@ -827,12 +827,14 @@ export async function initDatabaseEnhanced() {
       DECLARE
           post_author_id INTEGER;
           post_titulo TEXT;
+          post_slug TEXT;
           liker_name TEXT;
       BEGIN
-          SELECT usuario_id, titulo INTO post_author_id, post_titulo
+          SELECT usuario_id, titulo, slug INTO post_author_id, post_titulo, post_slug
           FROM posts WHERE id = NEW.post_id;
           
-          SELECT nombre INTO liker_name
+          SELECT COALESCE(NULLIF(TRIM(first_name || ' ' || last_name), ''), username, email)
+          INTO liker_name
           FROM usuarios WHERE id = NEW.user_id;
           
           IF post_author_id != NEW.user_id THEN
@@ -842,7 +844,7 @@ export async function initDatabaseEnhanced() {
                   'success',
                   'Nuevo like',
                   liker_name || ' le gustó tu artículo "' || post_titulo || '"',
-                  '/posts/' || (SELECT slug FROM posts WHERE id = NEW.post_id)
+                  '/posts/' || post_slug
               );
           END IF;
           

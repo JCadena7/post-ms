@@ -49,8 +49,8 @@ export interface PostsRepository {
   
   // Métodos que aprovechan triggers
   incrementarVista(postId: number, userId?: number, ipAddress?: string): Promise<void>;
-  darLike(postId: number, userId: number): Promise<void>;
-  quitarLike(postId: number, userId: number): Promise<void>;
+  darLike(postId: number, userId: number): Promise<{ success: boolean; message: string }>;
+  quitarLike(postId: number, userId: number): Promise<{ success: boolean; message: string }>;
   getDashboardOverview(): Promise<any>;
 
   // Métodos para keywords (tabla normalizada)

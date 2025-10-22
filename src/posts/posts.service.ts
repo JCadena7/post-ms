@@ -201,7 +201,15 @@ export class PostsService {
    * Los triggers automáticamente actualizan contadores y estadísticas
    */
   async darLike(postId: number, userId: number) {
-    return this.repo.darLike(postId, userId);
+    console.log('🔵 Service - darLike:', { postId, userId });
+    try {
+      const result = await this.repo.darLike(postId, userId);
+      console.log('✅ Service - darLike success');
+      return result;
+    } catch (error) {
+      console.error('❌ Service - darLike error:', error);
+      throw error;
+    }
   }
 
   /**
@@ -209,7 +217,15 @@ export class PostsService {
    * Los triggers automáticamente actualizan contadores
    */
   async quitarLike(postId: number, userId: number) {
-    return this.repo.quitarLike(postId, userId);
+    console.log('🔴 Service - quitarLike:', { postId, userId });
+    try {
+      const result = await this.repo.quitarLike(postId, userId);
+      console.log('✅ Service - quitarLike success');
+      return result;
+    } catch (error) {
+      console.error('❌ Service - quitarLike error:', error);
+      throw error;
+    }
   }
 
   /**

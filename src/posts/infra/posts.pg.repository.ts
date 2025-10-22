@@ -561,25 +561,27 @@ export class PostsPgRepository implements PostsRepository {
    * Dar like a un post
    * Los triggers automáticamente actualizan contadores y estadísticas
    */
-  async darLike(postId: number, userId: number): Promise<void> {
+  async darLike(postId: number, userId: number): Promise<{ success: boolean; message: string }> {
     const q = this.db.sql`
       INSERT INTO post_likes (post_id, user_id)
       VALUES (${postId}, ${userId})
       ON CONFLICT (post_id, user_id) DO NOTHING
     `;
     await this.db.query(q);
+    return { success: true, message: 'Like agregado exitosamente' };
   }
 
   /**
    * Quitar like de un post
    * Los triggers automáticamente actualizan contadores
    */
-  async quitarLike(postId: number, userId: number): Promise<void> {
+  async quitarLike(postId: number, userId: number): Promise<{ success: boolean; message: string }> {
     const q = this.db.sql`
       DELETE FROM post_likes
       WHERE post_id = ${postId} AND user_id = ${userId}
     `;
     await this.db.query(q);
+    return { success: true, message: 'Like eliminado exitosamente' };
   }
 
   /**
