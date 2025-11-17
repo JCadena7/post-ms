@@ -137,8 +137,14 @@ export class PostsController {
    * El trigger automáticamente actualiza el contador en la tabla posts
    */
   @MessagePattern('incrementarVista')
-  incrementarVista(@Payload() payload: { postId: number; userId?: number; ipAddress?: string }) {
-    return this.postsService.incrementarVista(payload.postId, payload.userId, payload.ipAddress);
+  async incrementarVista(@Payload() payload: { postId: number; userId?: number; ipAddress?: string }) {
+    try {
+      await this.postsService.incrementarVista(payload.postId, payload.userId, payload.ipAddress);
+      return { success: true };
+    } catch (error) {
+      console.error('❌ Posts MS - incrementarVista error:', error);
+      return { success: false, message: (error as Error)?.message ?? 'Error incrementando vista' };
+    }
   }
 
   /**
