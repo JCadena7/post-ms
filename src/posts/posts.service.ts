@@ -1,15 +1,56 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { CreatePostDto } from './dto/create-post.dto';
 import { FindPostsDto } from './dto/find-posts.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { POSTS_REPOSITORY } from './domain/tokens';
 import type { PostsRepository } from './domain/posts.repository';
+import { CloudinaryService } from '../cloudinary/cloudinary.service';
+
+export interface UploadedFilePayload {
+  buffer: Buffer | Uint8Array | { data: number[] } | number[];
+  mimetype?: string;
+  originalname?: string;
+}
 
 @Injectable()
 export class PostsService {
   constructor(
     @Inject(POSTS_REPOSITORY) private readonly repo: PostsRepository,
+    private readonly cloudinary: CloudinaryService,
   ) {}
+
+  private toBuffer(input: UploadedFilePayload['buffer']): Buffer | null {
+    if (!input) return null;
+    if (Buffer.isBuffer(input)) return input;
+    if (input instanceof Uint8Array) return Buffer.from(input);
+    if (Array.isArray(input)) return Buffer.from(input);
+    if (typeof (input as any)?.data !== 'undefined') {
+      return Buffer.from((input as any).data);
+    }
+    return null;
+  }
+
+  async uploadFeaturedImage(payload: { postId: number; file: UploadedFilePayload }) {
+    const { postId, file } = payload;
+    const post = await this.repo.findById(postId);
+    if (!post) {
+      throw new NotFoundException('Post no encontrado');
+    }
+
+    const buffer = this.toBuffer(file?.buffer);
+    if (!buffer) {
+      throw new BadRequestException('Archivo inválido');
+    }
+
+    const secureUrl = await this.cloudinary.uploadImage(
+      buffer,
+      `posts/${postId}`,
+      file?.originalname ?? `post-${postId}`,
+    );
+
+    await this.repo.update(postId, { imagen_destacada: secureUrl } as any);
+    return this.repo.findById(postId);
+  }
 
   async create(createPostDto: CreatePostDto) {
     const { 

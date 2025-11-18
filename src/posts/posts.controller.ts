@@ -1,6 +1,6 @@
 import { Controller, ParseIntPipe } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { PostsService } from './posts.service';
+import { PostsService, UploadedFilePayload } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { FindPostsDto } from './dto/find-posts.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
@@ -30,6 +30,11 @@ export class PostsController {
   @MessagePattern('updatePost')
   update(@Payload() updatePostDto: UpdatePostDto) {
     return this.postsService.update(updatePostDto.id, updatePostDto);
+  }
+
+  @MessagePattern('uploadPostFeaturedImage')
+  uploadFeaturedImage(@Payload() payload: { postId: number; file: UploadedFilePayload }) {
+    return this.postsService.uploadFeaturedImage(payload);
   }
 
   @MessagePattern('removePost')
