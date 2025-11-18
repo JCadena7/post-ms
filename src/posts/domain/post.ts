@@ -8,8 +8,20 @@ export interface Post {
   usuario_id: number;
   estado_id: number;
   fecha_publicacion?: string | Date | null;
-  palabras_clave?: string[] | null;
   tiempo_lectura?: number | null;
+  views?: number;
+  likes?: number;
+  comments_count?: number;
+  shares?: number;
+  featured?: boolean;
+  allow_comments?: boolean;
+  is_pinned?: boolean;
   created_at: string | Date;
   updated_at: string | Date;
+  author?: {
+    id: number;
+    name: string;
+    username: string;
+    avatar?: string | null;
+  };
 }
